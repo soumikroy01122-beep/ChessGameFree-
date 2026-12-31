@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chess with Stockfish</title>
+
+  <link rel="stylesheet" href="chessPlay.css" />
+
+  <!-- Self-contained Chess rules + Built-in AI (works offline & online) -->
+  <script defer src="chessEngine.js"></script>
+  <!-- Game UI & Controller -->
+  <script defer src="chessPlay.js"></script>
+</head>
+<body data-board-theme="classic">
+  <!-- Navigation -->
+  <header class="navbar">
+    <div class="nav-brand" onclick="showPage('home')" role="button" tabindex="0">
+      <span class="brand-icon">♔</span>
+      <span class="brand-text">Chess AI</span>
+    </div>
+    <nav class="nav-links" aria-label="Main navigation">
+      <button class="nav-btn active" data-page="home" onclick="showPage('home')">Home</button>
+      <button class="nav-btn" data-page="game" onclick="showPage('game')">Play</button>
+      <button class="nav-btn" data-page="settings" onclick="showPage('settings')">Settings</button>
+    </nav>
+    <button id="themeToggle" class="theme-btn" type="button" aria-label="Toggle dark mode">
+      🌙 Dark Mode
+    </button>
+  </header>
+
+  <main class="app-main">
+    <!-- Home Page -->
+    <section id="home" class="page active">
+      <div class="hero-card">
+        <div class="hero-pieces" aria-hidden="true">♔ ♕ ♖ ♗ ♘ ♙</div>
+        <h1>Welcome to Chess AI</h1>
+        <p class="hero-subtitle">
+          Play classic two-player chess locally or test your skills against an adjustable AI engine
+          with Stockfish support.
+        </p>
+        <div class="hero-actions">
+          <button class="btn btn-primary btn-lg" onclick="quickStart('ha')">🤖 Play vs AI</button>
+          <button class="btn btn-secondary btn-lg" onclick="quickStart('hh')">♟ Play vs Friend</button>
+          <button class="btn btn-ghost btn-lg" onclick="showPage('settings')">⚙ Settings</button>
+        </div>
+      </div>
+
+      <div class="features-grid">
+        <div class="feature-card">
+          <div class="feature-icon">⚖️</div>
+          <h3>Complete Rules</h3>
+          <p>Castling, en passant, pawn promotion picker, threefold repetition, 50-move rule, and check/mate detection.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">🧠</div>
+          <h3>Smart AI (800–2500 ELO)</h3>
+          <p>Built-in alpha-beta engine works instantly offline, with optional Stockfish Web Worker support when online.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">🎨</div>
+          <h3>Polished Controls</h3>
+          <p>Click or drag-and-drop pieces, undo moves, flip board, copy PGN, switch board themes, and toggle dark mode.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Game Page -->
+    <section id="game" class="page">
+      <div class="game-layout">
+        <!-- Board Column -->
+        <div class="board-column">
+          <!-- Top Player Bar -->
+          <div class="player-bar" id="topPlayerBar">
+            <div class="player-info">
+              <span class="player-swatch" id="topSwatch"></span>
+              <span class="player-name" id="topPlayerName">Black</span>
+              <span class="thinking-badge" id="topThinking" hidden>
+                <span class="spinner"></span> Thinking…
+              </span>
+            </div>
+            <div class="captured-row">
+              <span class="captured-pieces" id="topCaptured"></span>
+              <span class="material-badge" id="topAdvantage"></span>
+            </div>
+          </div>
+
+          <!-- Board -->
+          <div class="board-wrapper">
+            <div id="board" role="grid" aria-label="Chess board"></div>
+
+            <!-- Game Over Overlay -->
+            <div id="gameOverOverlay" class="board-overlay" hidden>
+              <div class="overlay-card">
+                <div class="overlay-icon" id="gameOverIcon">🏁</div>
+                <h2 id="gameOverTitle">Game Over</h2>
+                <p id="gameOverSubtitle"></p>
+                <div class="overlay-actions">
+                  <button class="btn btn-primary" onclick="startGame()">New Game</button>
+                  <button class="btn btn-secondary" onclick="dismissGameOver()">Inspect Board</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bottom Player Bar -->
+          <div class="player-bar" id="bottomPlayerBar">
+            <div class="player-info">
+              <span class="player-swatch" id="bottomSwatch"></span>
+              <span class="player-name" id="bottomPlayerName">White</span>
+              <span class="thinking-badge" id="bottomThinking" hidden>
+                <span class="spinner"></span> Thinking…
+              </span>
+            </div>
+            <div class="captured-row">
+              <span class="captured-pieces" id="bottomCaptured"></span>
+              <span class="material-badge" id="bottomAdvantage"></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Side Panel -->
+        <aside class="side-panel">
+          <!-- Status & Controls -->
+          <div class="panel-card">
+            <div class="panel-header">
+              <h3>Game Controls</h3>
+              <span class="engine-pill" id="engineBadge" title="Active AI Engine">Built-in AI</span>
+            </div>
+
+            <div id="status" class="status-banner">White to move</div>
+
+            <div class="control-row">
+              <label for="mode">Mode</label>
+              <select id="mode" onchange="onModeChange()">
+                <option value="hh">Human vs Human</option>
+                <option value="ha">Human vs AI</option>
+              </select>
+            </div>
+
+            <div id="aiOptions" hidden>
+              <div class="control-row">
+                <label for="playerColorSelect">Play as</label>
+                <select id="playerColorSelect" onchange="onPlayerColorPrefChange()">
+                  <option value="w">White</option>
+                  <option value="b">Black</option>
+                  <option value="random">Random</option>
+                </select>
+              </div>
+
+              <div class="control-group">
+                <div class="slider-header">
+                  <label for="elo">AI Strength (ELO)</label>
+                  <span class="elo-readout">
+                    <strong id="eloVal">1200</strong>
+                    <span id="eloTier" class="tier-tag">Casual</span>
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  id="elo"
+                  min="800"
+                  max="2500"
+                  step="50"
+                  value="1200"
+                  oninput="onEloInput(this.value)"
+                />
+              </div>
+            </div>
+
+            <div class="action-grid">
+              <button class="btn btn-primary" onclick="startGame()">▶ New Game</button>
+              <button class="btn btn-secondary" onclick="challengeAI()">🤖 Challenge AI</button>
+              <button class="btn btn-outline" id="undoBtn" onclick="undoMove()">↶ Undo</button>
+              <button class="btn btn-outline" onclick="flipBoard()">⇅ Flip Board</button>
+              <button class="btn btn-outline" id="resignBtn" onclick="resignGame()">🏳 Resign</button>
+              <button class="btn btn-outline" onclick="copyPgn()">📋 Copy PGN</button>
+            </div>
+          </div>
+
+          <!-- Move History & Log -->
+          <div class="panel-card history-card">
+            <div class="panel-header">
+              <h3>Move History</h3>
+              <span class="move-count" id="moveCount">0 moves</span>
+            </div>
+            <div id="moveHistory" class="move-history">
+              <div class="empty-history">Moves will appear here once the game begins.</div>
+            </div>
+            <div id="log" class="game-log" aria-live="polite">Ready to play.</div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Settings Page -->
+    <section id="settings" class="page">
+      <div class="settings-card">
+        <div class="settings-header">
+          <h2>⚙ Settings</h2>
+          <p>Customize the board appearance, sound, and AI engine. Changes save automatically.</p>
+        </div>
+
+        <div class="settings-section">
+          <h3>Appearance</h3>
+
+          <div class="setting-item">
+            <div class="setting-label">
+              <strong>Board Theme</strong>
+              <span>Choose the color palette of the chess board</span>
+            </div>
+            <div class="theme-swatches" id="boardThemeSwatches">
+              <button type="button" class="swatch-btn active" data-theme="classic" onclick="setBoardTheme('classic')">
+                <span class="swatch-preview swatch-classic"></span> Classic
+              </button>
+              <button type="button" class="swatch-btn" data-theme="green" onclick="setBoardTheme('green')">
+                <span class="swatch-preview swatch-green"></span> Green
+              </button>
+              <button type="button" class="swatch-btn" data-theme="blue" onclick="setBoardTheme('blue')">
+                <span class="swatch-preview swatch-blue"></span> Slate
+              </button>
+              <button type="button" class="swatch-btn" data-theme="walnut" onclick="setBoardTheme('walnut')">
+                <span class="swatch-preview swatch-walnut"></span> Walnut
+              </button>
+            </div>
+          </div>
+
+          <label class="setting-item toggle-item">
+            <div class="setting-label">
+              <strong>Show Coordinates</strong>
+              <span>Display files (a–h) and ranks (1–8) along the board edge</span>
+            </div>
+            <input type="checkbox" id="optCoords" onchange="onSettingsChange()" />
+          </label>
+
+          <label class="setting-item toggle-item">
+            <div class="setting-label">
+              <strong>Show Legal Moves</strong>
+              <span>Highlight valid destination squares when a piece is selected</span>
+            </div>
+            <input type="checkbox" id="optLegal" onchange="onSettingsChange()" />
+          </label>
+
+          <label class="setting-item toggle-item">
+            <div class="setting-label">
+              <strong>Highlight Last Move</strong>
+              <span>Tint the origin and destination squares of the previous move</span>
+            </div>
+            <input type="checkbox" id="optLastMove" onchange="onSettingsChange()" />
+          </label>
+        </div>
+
+        <div class="settings-section">
+          <h3>Gameplay & Audio</h3>
+
+          <label class="setting-item toggle-item">
+            <div class="setting-label">
+              <strong>Sound Effects</strong>
+              <span>Play subtle synthesized tones for moves, captures, and checks</span>
+            </div>
+            <input type="checkbox" id="optSound" onchange="onSettingsChange()" />
+          </label>
+
+          <label class="setting-item toggle-item">
+            <div class="setting-label">
+              <strong>Auto-Queen Promotion</strong>
+              <span>Automatically promote pawns to a queen without showing the picker</span>
+            </div>
+            <input type="checkbox" id="optAutoQueen" onchange="onSettingsChange()" />
+          </label>
+        </div>
+
+        <div class="settings-section">
+          <h3>AI & Engine</h3>
+
+          <div class="setting-item">
+            <div class="setting-label">
+              <strong>AI Engine</strong>
+              <span>Built-in AI works everywhere offline; Auto tries Stockfish when served over HTTP(S)</span>
+            </div>
+            <select id="optEngine" onchange="onEnginePrefChange()">
+              <option value="builtin">Built-in AI (Instant, Offline)</option>
+              <option value="auto">Auto (Try Stockfish Online)</option>
+            </select>
+          </div>
+
+          <div class="setting-item">
+            <div class="setting-label">
+              <strong>AI Think Time</strong>
+              <span>Controls how long the engine searches each position</span>
+            </div>
+            <select id="optThinkTime" onchange="onSettingsChange()">
+              <option value="300">Fast (0.3s)</option>
+              <option value="650">Balanced (0.65s)</option>
+              <option value="1200">Strong (1.2s)</option>
+            </select>
+          </div>
+
+          <div class="setting-item">
+            <div class="setting-label">
+              <strong>Default AI ELO</strong>
+              <span>Current rating: <strong id="settingsEloVal">1200</strong></span>
+            </div>
+            <input
+              type="range"
+              id="settingsElo"
+              min="800"
+              max="2500"
+              step="50"
+              value="1200"
+              oninput="onEloInput(this.value)"
+            />
+          </div>
+        </div>
+
+        <div class="settings-footer">
+          <button class="btn btn-outline" type="button" onclick="resetSettings()">Reset Defaults</button>
+          <button class="btn btn-primary" type="button" onclick="showPage('game')">Back to Game</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Promotion Modal -->
+  <div id="promoModal" class="modal-backdrop" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="promoTitle">
+      <h3 id="promoTitle">Promote Pawn</h3>
+      <div id="promoChoices" class="promo-choices"></div>
+      <button class="btn btn-ghost" type="button" onclick="cancelPromotion()">Cancel</button>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
