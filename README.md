@@ -4,7 +4,7 @@ A functional web-based Chess game where you can play against an AI with adjustab
 
 ## 🚀 Live Demo
 You can play the game here:
-https://soumikroy01122-beep.github.io/ChessGameFree-/
+https://soumikroy01122-beep.github.io/ChessGameFree-/chessPlay.html
 
 ## 🛠️ Features
 - **Interactive Board:** Drag and drop or click to move pieces.
@@ -22,7 +22,6 @@ https://soumikroy01122-beep.github.io/ChessGameFree-/
 1. Open the [Live Link](https://soumikroy01122-beep.github.io/ChessGameFree-/chessPlay.html).
 2. Use the settings panel to adjust the AI's ELO/Think Time.
 3. Click on a piece to select it, then click on a valid square to move.
-4. OPEN ONLY WITH PC OR LAPTOP
 
 ## ⚙️ Technologies Used
 - HTML5
